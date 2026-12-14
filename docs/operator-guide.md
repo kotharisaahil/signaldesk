@@ -23,6 +23,10 @@ Company names and optional record IDs allow 120 characters each. Inquiry text al
 
 Duplicate detection compares normalized company, website and inquiry plus the optional case-sensitive record ID. Changing the inquiry creates a separate lead even if the external ID stays the same. Use the exported lead ID to distinguish inquiries and decision ID to deduplicate repeat exports. Preserve identifier columns as text when importing to spreadsheets.
 
+## HubSpot inquiries
+
+[Connect a developer test account](hubspot.md) to import a contact by ID and preview a follow-up for its current owner. Account verification, contact import, optional AI assessment, human approval and task submission are separate actions. The sample workspace cannot connect.
+
 ## Review and export
 
 1. Open a lead and choose **Assess manually** or **Run AI**. Website retrieval is optional. For manual assessment, fetch any website evidence you need first.

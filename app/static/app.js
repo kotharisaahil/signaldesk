@@ -111,7 +111,7 @@ function exportDialog() {
 function renderInbox() {
     const d = state.data;
     const leads = d.leads;
-    const tools = d.sample ? "" : `<button class="button" id="import-csv">${up} Import CSV</button>
+    const tools = d.sample ? "" : `<button class="button" id="hs-import">${d.hubspot.portal ? "Import HubSpot" : "Connect HubSpot"}</button><button class="button" id="import-csv">${up} Import CSV</button>
     <button class="button primary" id="add-lead">${plus} Add lead</button>`;
     if (!leads.length) {
         $("#app").innerHTML = hero("Lead inbox") + `<section class="panel welcome">
@@ -175,6 +175,7 @@ function renderInbox() {
         renderRows();
     }
     if (d.sample) return;
+    $("#hs-import").onclick = importHubSpot;
     $("#import-csv").onclick = importCSV;
     $("#add-lead").onclick = addLead;
 }
@@ -319,6 +320,7 @@ async function renderDetail() {
         ${next && !l.stale ? `<div class="next"><b>Next step</b> ${E(next)}</div>` : ""}</div>
         ${scoreView(run)}
         <div class="subtabs">${["Evidence", "Sources", "History"].map((s, i) => `<button data-tab="${i}" aria-pressed="${i === 0}">${s}${i === 2 ? " (" + l.runs.length + ")" : ""}</button>`).join("")}</div>` : ""}
+      ${hubspotCard(l)}
       <section data-pane="0">
         <h3 class="cap">Inbound inquiry</h3>
         <blockquote>${E(l.inquiry || "No inquiry supplied. Public sources can establish customer fit only.")}</blockquote>
@@ -340,6 +342,8 @@ async function renderDetail() {
             all("[data-tab]", el).forEach(x => x.setAttribute("aria-pressed", String(b === x)));
             all("[data-pane]", el).forEach(x => x.hidden = x.dataset.pane !== b.dataset.tab);
         });
+        $("#hs-settings")?.addEventListener("click", () => go("settings"));
+        $("#hs-task")?.addEventListener("click", () => taskHubSpot(l));
         $("#accept")?.addEventListener("click", () => reviewDialog(l, false));
         $("#change-route")?.addEventListener("click", () => reviewDialog(l, true));
         $("#single-run")?.addEventListener("click", () => runDialog([id]));
@@ -694,9 +698,120 @@ async function savePolicy(proposal) {
     await refresh();
     toast("Routing policy saved.");
 }
+function hubspotSettings() {
+    const portal = state.data.hubspot.portal;
+    return `<section class="panel article">
+      <h2>HubSpot</h2>
+      <div class="method-note">${portal ? "Connected to developer test account " + E(portal) : "Developer test accounts only"}</div>
+      <p>Import one contact’s company and message by ID. After review, preview a task for the contact owner. Nothing is sent automatically.</p>
+      <form id="hubspot-connect" class="editor">
+      ${portal ? "" : `<label>Hub ID<input name="portal" inputmode="numeric" pattern="[1-9][0-9]*" required></label>
+      <label>Private app token<input type="password" name="token" required autocomplete="off" maxlength="1000"></label>
+      <p class="scores-note">Use a test token with account information and contact read access. Creating tasks also requires write access. The token stays in server memory until disconnect or shutdown.</p>`}
+      <p class="form-error" role="alert"></p>
+      <button class="button ${portal ? "" : "primary"}" type="submit">${portal ? "Disconnect HubSpot" : "Verify test account"}</button>
+      </form></section>`;
+}
+function hubspotSubmit(form, work) {
+    form.onsubmit = async event => {
+        event.preventDefault();
+        const button = $("button[type=submit]", form), error = $(".form-error", form);
+        error.textContent = "";
+        button.disabled = true;
+        try { await work(Object.fromEntries(new FormData(form))); }
+        catch (e) { error.textContent = e.message; }
+        finally { button.disabled = false; }
+    };
+}
+function importHubSpot() {
+    const portal = state.data.hubspot.portal;
+    if (!portal) return go("settings");
+    dialog("Import from HubSpot", `<form class="editor" id="hubspot-in">
+      <p class="method-note">Test account ${E(portal)} · Read only</p>
+      <label>Contact record ID<input name="contact" inputmode="numeric" pattern="[1-9][0-9]*" required></label>
+      <div id="hs-source"></div><p class="form-error" role="alert"></p>
+      <button class="button primary" type="submit">Preview inquiry</button></form>`);
+    const form = $("#hubspot-in"), input = form.elements.contact;
+    let snapshot;
+    hubspotSubmit(form, async data => {
+        if (!snapshot) {
+            input.readOnly = true;
+            try {
+                const info = await api("/api/hubspot/inspect", {portal, ...data});
+                $("#hs-source", form).innerHTML = `<h3>${E(info.company)}</h3><blockquote>${E(info.inquiry)}</blockquote>
+                  <p>Contact owner ID · ${E(info.owner || "Unassigned")}</p>
+                  <p class="scores-note">Save a local copy. An identical inquiry reopens the existing record.</p>`;
+                snapshot = info.snapshot;
+                $("button", form).textContent = "Import or open inquiry";
+            } finally { input.readOnly = !!snapshot; }
+            return;
+        }
+        const result = await api("/api/hubspot/import", {portal, ...data, snapshot});
+        $("#dialog").close();
+        state.selected = result.id;
+        resetFilters();
+        await refresh();
+        toast(result.existing ? "Opened the existing inquiry." : "HubSpot inquiry imported.");
+    });
+}
+function hubspotCard(l) {
+    const link = l.hubspot;
+    if (!link) return "";
+    const connected = state.data.hubspot.portal === link.portal;
+    const eligible = l.stage === "Approved" && ["Sales ready", "Discovery"].includes(l.route);
+    const info = link.task ? "Recorded task " + E(link.task) : link.due ? "Check pending submission" :
+        eligible ? "Review a task for the contact owner." : "A task requires an approved Sales ready or Discovery route.";
+    return `<div class="method-note"><b>HubSpot · ${E(link.portal)} / ${E(link.contact)}</b>
+        <p>${info}</p>${!connected ? '<button id="hs-settings" class="button small">Connect in Settings</button>' :
+        eligible ? `<button id="hs-task" class="button small">${link.due ? "Check task" : "Preview follow-up"}</button>` : ""}</div>`;
+}
+function taskHubSpot(lead) {
+    const {portal, contact, due} = lead.hubspot;
+    dialog("HubSpot follow-up", `<form class="editor" id="hs-out">
+        <p class="method-note">Test account ${E(portal)} · Contact ${E(contact)}</p>
+        <label>Due in your local time<input name="time" type="datetime-local" required></label>
+        <div id="hs-plan"></div><p class="form-error" role="alert"></p>
+        <button class="button primary" type="submit">${due ? "Check existing task" : "Preview task"}</button></form>`);
+    const form = $("#hs-out"), input = form.elements.time, button = $("button", form);
+    const when = due ? new Date(due) : new Date(Date.now() + 86400000);
+    input.value = new Date(when.getTime() - when.getTimezoneOffset()*60000).toISOString().slice(0,16);
+    input.readOnly = !!due;
+    let plan;
+    hubspotSubmit(form, async data => {
+        const sending = !!plan;
+        const time = due || new Date(data.time).toISOString();
+        input.readOnly = true;
+        let result;
+        try {
+            result = await api("/api/hubspot/" + (sending ? "send" : "preview"), {
+                id: lead.id, portal, due: time, proof: plan?.proof, confirm: sending
+            });
+        } catch (e) {
+            input.readOnly = !!due;
+            plan = null;
+            button.textContent = "Recheck task";
+            $("#hs-plan", form).replaceChildren();
+            throw e;
+        }
+        const f = result.fields;
+        $("#hs-plan", form).innerHTML = `<h3>${E(f.hs_task_subject)}</h3><blockquote>${E(f.hs_task_body)}</blockquote>
+          <p>To do · Not started · Contact owner ID ${E(f.hubspot_owner_id)}</p>
+          <p class="scores-note">This will not change the contact, its owner or its lifecycle stage.</p>`;
+        if (result.status === "ready") {
+            plan = result;
+            button.textContent = "Create one linked task";
+        } else {
+            button.hidden = true;
+            $("#hs-plan", form).insertAdjacentHTML("beforeend", `<div class="method-note">${result.status === "created" ? "Created and verified" : "Already linked. No duplicate created."}
+              <a target="_blank" rel="noreferrer" href="https://app.hubspot.com/tasks/${E(portal)}/view/all/task/${E(result.task)}">Open task ${E(result.task)} ↗</a></div>`);
+            await renderDetail();
+        }
+    });
+}
+
 function renderSettings() {
     const connection = state.data.connection;
-    $("#app").innerHTML = hero("Settings", "Connect OpenAI for optional batch assessment.", '<a class="button" href="/sample">Explore sample inbox</a>') +
+    $("#app").innerHTML = hero("Settings", "Manage optional connections for this session.", '<a class="button" href="/sample">Explore sample inbox</a>') +
         `<div class="article-grid">
         <section class="panel article">
         <h2>OpenAI connection</h2>
@@ -709,6 +824,7 @@ function renderSettings() {
         <div class="detail-actions">
         <button type="submit" class="button primary">Save connection</button>
         <button type="button" class="button" id="clear-key" ${!connection.key_available ? "disabled" : ""}>Remove key from memory</button></div></form></section>
+        ${hubspotSettings()}
         <section class="panel article">
         <h2>What leaves your computer?</h2>
         <ul>
@@ -721,6 +837,13 @@ function renderSettings() {
         <p>Estimated costs use reference rates for the default model, exclude discounts, and are not a bill. Your provider's usage page is authoritative. Set account spending controls there.</p>
         <h3>Local use</h3>
         <p>This is a single-user local tool. Keep it on localhost. It is not a hosted multi-user service.</p></section></div>`;
+    hubspotSubmit($("#hubspot-connect"), async data => {
+        const disconnect = !!state.data.hubspot.portal;
+        if (!disconnect) $("#hubspot-connect").elements.token.value = "";
+        await api("/api/hubspot/" + (disconnect ? "disconnect" : "connect"), data);
+        await refresh();
+        toast(disconnect ? "Disconnected from HubSpot." : "Test portal verified. Import a contact from the inbox.");
+    });
     $("#connection-form").onsubmit = async (e) => {
         e.preventDefault();
         const form = e.currentTarget, button = $("button[type=submit]", form);

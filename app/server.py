@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 from .engine import ROUTES, starter_profile, validate_profile
 from .decisions import preview, same_evidence_rules
 from .sample import load_examples
+from .hubspot import HubSpot
 from .pipeline import Runtime, manual_run
 from .research import research
 from .workspace import Workspace, parse_csv, export_csv, handoff_csv, brief
@@ -85,11 +86,13 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == '/api/state':
                 return self.reply(200,{'profile':store.setting('profile'),'starter':starter_profile(),
+                                      'hubspot': {} if sample else self.server.hubspot.status(),
                                       'sample': sample, 'connection':{} if sample else runtime.connection(),
                                       'leads':store.leads(compact=True),'jobs':[] if sample else store.jobs(),
                                       'routes':ROUTES,'token':self.server.token})
             if path.startswith('/api/lead/'):
                 lead = store.details(path.rsplit('/',1)[-1])
+                lead['hubspot'] = None if sample else self.server.hubspot.link(lead['id'])
                 lead['research'] = store.setting('research:'+lead['id'],{})
                 lead['can_rescore'] = bool(lead['stale'] and same_evidence_rules(
                     lead['latest_run']['profile'], store.setting('profile')))
@@ -137,11 +140,17 @@ class Handler(BaseHTTPRequestHandler):
             path=urlsplit(self.path).path
             if path.startswith('/sample/api/'):
                 path = path[len('/sample'):]
-                if path in ('/api/jobs', '/api/connection') or path.startswith(('/api/research/', '/api/cancel/')):
+                if path in ('/api/jobs', '/api/connection') or path.startswith(('/api/research/', '/api/cancel/', '/api/hubspot/')):
                     raise ValueError('External requests are disabled in the sample workspace.')
                 if path in ('/api/leads', '/api/import', '/api/import-preview'):
                     raise ValueError('Exit the sample to import your own leads.')
                 store = self.server.workspace(True)
+            if path.startswith('/api/hubspot/'):
+                try:
+                    result = self.server.hubspot.handle(path[len('/api/hubspot/'):], body)
+                except (KeyError, AttributeError, TypeError):
+                    raise ValueError('Incomplete HubSpot data. Check the record and try again.') from None
+                return self.reply(200, result)
             if path=='/api/impact':
                 return self.reply(200, preview(store.leads(), body))
             if path.startswith('/api/rescore/'):
@@ -188,6 +197,7 @@ def make_server(port, db_path):
     server.sample_lock=threading.Lock()
     server.store=Workspace(db_path)
     server.runtime=Runtime(server.store)
+    server.hubspot=HubSpot(server.store)
     server.token=secrets.token_urlsafe(32)
     return server
 

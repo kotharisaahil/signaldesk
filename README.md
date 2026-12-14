@@ -34,7 +34,13 @@ Open [the persistent inbox](http://127.0.0.1:8766/), set up your product and rou
 | What changes under a new policy? | Prior and proposed routes and owners, with incompatible assessments flagged |
 | What can I hand off? | Approved CSV with the current owner, next step, source record ID and decision history identifiers |
 
-SignalDesk runs on one computer and stores data in SQLite. It exports files for a downstream workflow. It does not write to a CRM or contact buyers.
+## Hand off a missing prerequisite in HubSpot
+
+When a buyer wants a pilot but has no confirmed implementation owner, the rep needs one question answered. Import a HubSpot contact’s message, review the evidence and preview **Who will own the rollout?** as a task for the contact owner. After confirmation, SignalDesk checks that the task was linked and avoids resubmitting the same handoff.
+
+[Walk through the decision and test the HubSpot integration](docs/hubspot.md)
+
+The integration accepts developer test accounts only. It creates tasks on explicit confirmation and leaves contact properties unchanged. SignalDesk runs on one computer, stores data in SQLite and never contacts buyers.
 
 [Operator guide](docs/operator-guide.md) · [Routing logic and verification](docs/validation.md) · [Example CSV](examples/leads.csv) · [Example policy](examples/product-profile.json) · [License](LICENSE)
 

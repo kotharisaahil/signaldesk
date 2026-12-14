@@ -47,6 +47,7 @@ python3 -B -m unittest discover -s tests -v
 The HTTP tests start temporary loopback servers. Provider and website tests use controlled responses. The tests need no API key or external network connection.
 
 - [Decision tests](../tests/test_decisions.py) cover the table above, policy preview, evidence reuse, stale approvals, override reasons, matching CSV and brief output, duplicate imports and sample isolation.
+- [HubSpot tests](../tests/test_hubspot.py) cover account isolation, message changes, review and owner checks, association verification, simultaneous submissions, restarts and lost responses with a simulated portal. See the [live acceptance steps](hubspot.md).
 - [Application tests](../tests/test_reusable.py) exercise custom policies, quote handling, threshold boundaries, website retrieval constraints, provider failures, cancellation, storage and HTTP workflows.
 - [Legacy tests](../tests/legacy/) preserve regression coverage for the earlier fixed-rule implementation. The running app never imports that code.
 
