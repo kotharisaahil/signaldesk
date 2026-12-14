@@ -1,23 +1,25 @@
 {
-  "name": "Relay AI \u2014 example",
+  "name": "Atlas Support",
   "description": "Draft customer-support replies from an approved knowledge base. Requires Zendesk or Intercom and a project owner.",
-  "customer": "B2B software companies with a customer-support team. This profile is a fictional example; replace it with your own product.",
+  "customer": "B2B software vendors with a customer support team.",
   "criteria": [
     {
       "id": "fit1",
       "group": "fit",
       "weight": 50,
       "required": true,
-      "label": "Relevant business",
-      "description": "The company sells B2B software."
+      "label": "B2B software vendor",
+      "description": "The company sells B2B software.",
+      "question": "Do you sell software to other businesses?"
     },
     {
       "id": "fit2",
       "group": "fit",
       "weight": 50,
       "required": false,
-      "label": "Relevant use case",
-      "description": "The prospect wants help drafting customer-support replies."
+      "label": "Support reply drafting",
+      "description": "The prospect wants help drafting customer-support replies.",
+      "question": "What types of customer replies would you like help drafting?"
     },
     {
       "id": "intent1",
@@ -25,7 +27,8 @@
       "weight": 70,
       "required": true,
       "label": "Active evaluation",
-      "description": "The prospect explicitly requests a demo, evaluation, or pilot of the product."
+      "description": "The prospect explicitly requests a demo, evaluation, or pilot of the product.",
+      "question": "Are you evaluating tools now or gathering information for later?"
     },
     {
       "id": "intent2",
@@ -33,7 +36,8 @@
       "weight": 30,
       "required": false,
       "label": "Defined timeline",
-      "description": "The prospect explicitly states a desired start within 90 days."
+      "description": "The prospect explicitly states a desired start within 90 days.",
+      "question": "What timeline do you have in mind for starting a pilot?"
     },
     {
       "id": "ready1",
@@ -41,15 +45,17 @@
       "weight": 50,
       "required": true,
       "label": "Project owner",
-      "description": "The prospect explicitly identifies a person or team responsible for implementation."
+      "description": "The prospect explicitly identifies a person or team responsible for implementation.",
+      "question": "Who will own the rollout?"
     },
     {
       "id": "ready2",
       "group": "readiness",
       "weight": 50,
       "required": false,
-      "label": "Prerequisites available",
-      "description": "The prospect explicitly confirms both a Zendesk or Intercom help desk and an approved knowledge base."
+      "label": "Help desk and knowledge base",
+      "description": "The prospect explicitly confirms both a Zendesk or Intercom help desk and an approved knowledge base.",
+      "question": "Which help desk do you use and where do you keep approved answers?"
     }
   ],
   "thresholds": {
@@ -63,6 +69,5 @@
     "Nurture": "Marketing",
     "Not a fit": "Marketing",
     "Review needed": "Revenue operations"
-  },
-  "version": "8bda03c9448b"
+  }
 }

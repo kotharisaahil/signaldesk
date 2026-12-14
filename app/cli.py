@@ -6,13 +6,13 @@ from pathlib import Path
 
 from .provider import DEFAULT_MODEL, ProviderError
 from .pipeline import qualify_one
-from .workspace import Workspace, parse_csv, export_csv
+from .workspace import Workspace, parse_csv, export_csv, handoff_csv
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-    parser = argparse.ArgumentParser(description="SignalDesk: reusable lead qualification")
+    parser = argparse.ArgumentParser(description="SignalDesk: inbound qualification")
     parser.add_argument("--db", default=str(ROOT / ".data" / "workspace.db"))
     commands = parser.add_subparsers(dest="command", required=True)
     configure = commands.add_parser("configure", help="Import your product profile JSON")
@@ -30,6 +30,7 @@ def main():
     run.add_argument("--allow-provider", action="store_true", help="Authorize transmitting selected inquiries and website evidence to OpenAI; charges apply")
     export = commands.add_parser("export", help="Export the current queue as CSV")
     export.add_argument("output", type=Path)
+    export.add_argument("--approved", action="store_true", help="Include only current, reviewed routing decisions")
     export.add_argument("--overwrite", action="store_true")
     args = parser.parse_args()
     store = Workspace(args.db)
@@ -48,7 +49,8 @@ def main():
         elif args.command == "export":
             if args.output.exists() and not args.overwrite:
                 raise ValueError("Output exists. Use a new filename or --overwrite.")
-            args.output.write_text(export_csv(store.leads()),encoding="utf-8")
+            formatter = handoff_csv if args.approved else export_csv
+            args.output.write_text(formatter(store.leads()),encoding="utf-8")
             print("Exported to " + str(args.output))
         elif args.command == "run":
             if not args.allow_provider:

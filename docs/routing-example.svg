@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="374" viewBox="0 0 1040 374" role="img" aria-labelledby="title desc">
+  <title id="title">Meridian Cloud needs a discovery call</title>
+  <desc id="desc">A fictional buyer meets fit and intent, but its rollout owner is unknown. Readiness is 50 to 100 points against a threshold of 60. Ask who will own implementation.</desc>
+  <defs>
+    <pattern id="open" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+      <rect width="7" height="7" fill="#e6f4ee"/><path d="M0 0v7" stroke="#9bcbba" stroke-width="3"/>
+    </pattern>
+  </defs>
+  <rect x="1" y="1" width="1038" height="372" rx="16" fill="#f6faf9" stroke="#dce7e4" stroke-width="2"/>
+  <g font-family="Helvetica Neue,Arial,sans-serif" fill="#172f31">
+    <text x="36" y="40" font-size="14" font-weight="bold" fill="#006955" letter-spacing="2">SAMPLE INQUIRY   /   IN-1001</text>
+    <text x="36" y="84" font-size="35" font-weight="bold">Meridian Cloud</text>
+    <text x="36" y="120" font-size="20">“Can we pilot this with our support team? We want to start next month.”</text>
+    <path d="M36 148h968M610 174v170" fill="none" stroke="#d4e2de" stroke-width="1.5"/>
+    <g font-size="18">
+      <text x="36" y="202">Customer fit</text><text x="36" y="252">Buying intent</text><text x="36" y="302">Readiness</text>
+      <g fill="#087661">
+        <rect x="182" y="190" width="280" height="12" rx="5"/>
+        <rect x="182" y="240" width="280" height="12" rx="5"/>
+        <rect x="182" y="290" width="280" height="12" rx="5" fill="url(#open)"/>
+        <path d="M187 290h135v12H187a5 5 0 0 1-5-5v-2a5 5 0 0 1 5-5"/>
+      </g>
+      <path d="M378 184v24m-28 26v24m0 26v24" fill="none" stroke="#162e2c" stroke-width="3"/>
+      <g text-anchor="end" font-weight="bold">
+        <text x="568" y="202">100</text><text x="568" y="252">100</text><text x="568" y="302">50–100</text>
+      </g>
+    </g>
+    <g font-size="15" fill="#506767">
+      <rect x="36" y="331" width="18" height="11" rx="3" fill="#087661"/><text x="62" y="342">Confirmed</text>
+      <rect x="182" y="331" width="18" height="11" rx="3" fill="url(#open)"/><text x="208" y="342">Unknown</text>
+      <path d="M344 328v17" stroke="#162e2c" stroke-width="3"/><text x="358" y="342">Threshold</text>
+    </g>
+    <rect x="645" y="179" width="115" height="32" rx="16" fill="#dfeafa"/>
+    <text x="702" y="201" text-anchor="middle" font-size="17" font-weight="bold" fill="#244d88">Discovery</text>
+    <text x="779" y="201" font-size="17" fill="#44605d">Solutions / sales</text>
+    <text x="645" y="246" font-size="18">The buyer has Zendesk and an approved</text>
+    <text x="645" y="271" font-size="18">knowledge base. A project owner is</text>
+    <text x="645" y="296" font-size="18">required and still unknown.</text>
+    <text x="645" y="340" font-size="19" font-weight="bold" fill="#006955">Who will own the rollout?</text>
+  </g>
+</svg>

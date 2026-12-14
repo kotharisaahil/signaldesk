@@ -1,5 +1,4 @@
-"""Local-only server. Run with python3 -m app.server. No packages required."""
-import argparse
+"""Historical HTTP handler retained for regression checks only."""
 import csv
 import io
 import json
@@ -7,15 +6,15 @@ import sqlite3
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from .qualification import FIELDS, ROUTES, OWNERS, qualify, validate_lead
 from .evaluate import evaluate
 
-ROOT = Path(__file__).resolve().parents[1]
-STATIC = ROOT / "app" / "static"
+ROOT = Path(__file__).resolve().parent
+STATIC = ROOT.parents[1] / "app" / "static"
 
 
 def now():
@@ -212,23 +211,3 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(404, {"error": "Lead not found."})
         except (ValueError, TypeError) as error:
             return self.respond(400, {"error": str(error)})
-
-
-def main():
-    parser = argparse.ArgumentParser(description="SignalDesk — local offline lead qualification demo")
-    parser.add_argument("--port", type=int, default=8766)
-    parser.add_argument("--db", default=str(ROOT / ".data" / "signaldesk.db"))
-    args = parser.parse_args()
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
-    server.store = Store(args.db)
-    print("SignalDesk is running at http://127.0.0.1:{} — Ctrl+C to stop".format(args.port), flush=True)
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        pass
-    finally:
-        server.server_close()
-
-
-if __name__ == "__main__":
-    main()

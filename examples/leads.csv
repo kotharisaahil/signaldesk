@@ -1,3 +1,9 @@
-company,website,inquiry
-"Example: Northstar","","We sell B2B software and want to pilot automated customer-support reply drafting within 30 days. We use Zendesk and have an approved knowledge base. Our support systems lead owns implementation."
-"Example: Harbor","","We sell B2B software and want to evaluate customer-support reply drafting within 60 days. We use Intercom and have an approved knowledge base, but we have no implementation owner assigned."
+record_id,company,website,inquiry
+IN-1001,Meridian Cloud,,We sell billing software to logistics teams. Our service desk wants help drafting replies to customer tickets. Can we pilot this with our support team? We want to start next month. We use Zendesk with an approved knowledge base.
+IN-1002,Parallax Systems,,We build inventory software for wholesalers. We need suggested answers for customer support. Please schedule a product demo. Our target start is in six weeks. Support operations will run the rollout. We use Intercom with an approved help center.
+IN-1003,Cobalt Works,,Our company makes accounting software for small businesses. We are comparing tools for drafting support replies. Could we evaluate your product? Our implementation manager will own setup. Our approved knowledge base is in Zendesk.
+IN-1004,Rowan Supply,,We distribute plumbing supplies and do not sell software. We need help writing responses to product returns. Can we book a demo?
+IN-1005,Fieldstone,,I want to speed up our support replies. Could I get a demo?
+IN-1006,Lattice Harbor,,We sell risk management software to banks. We are gathering ideas for drafting replies to support requests. We are not evaluating tools right now.
+IN-1007,Northline Data,,We provide forecasting software for retailers. We would like AI to draft customer service replies. Can we run a pilot? We want to begin in 30 days. Our customer experience lead owns deployment. We maintain an approved knowledge base in Zendesk.
+IN-1008,Oakwell Studio,,We make design software for engineering teams. We need an assistant for our support inbox. Please send evaluation details.

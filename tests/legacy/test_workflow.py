@@ -10,9 +10,9 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from http.server import ThreadingHTTPServer
 
-from app.qualification import FIELDS, qualify, validate_lead
-from app.legacy_server import Store, Handler, export_csv, markdown
-from app.evaluate import evaluate, ROOT
+from .qualification import FIELDS, qualify, validate_lead
+from .legacy_server import Store, Handler, export_csv, markdown
+from .evaluate import evaluate, ROOT
 
 SAMPLES = json.loads((ROOT / "data" / "leads.json").read_text())
 
@@ -170,6 +170,7 @@ class HTTPTests(unittest.TestCase):
         for path in ("/", "/app.js", "/style.css", "/favicon.svg", "/api/evaluation"):
             with self.subTest(path=path), self.request(path) as response:
                 self.assertEqual(response.status, 200)
+                response.read()
                 self.assertIn("default-src 'self'", response.headers["Content-Security-Policy"])
         with self.request("/api/leads") as response:
             self.assertEqual(len(json.load(response)["leads"]), 12)

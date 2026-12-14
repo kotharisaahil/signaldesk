@@ -1,1 +1,1 @@
-"""SignalDesk: an offline, evidence-led lead qualification demo."""
+"""SignalDesk inbound qualification and routing."""

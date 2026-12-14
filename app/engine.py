@@ -7,7 +7,7 @@ GROUPS = ("fit", "intent", "readiness")
 ROUTES = ("Sales ready", "Discovery", "Nurture", "Not a fit", "Review needed")
 OWNERS = dict(zip(ROUTES, ("Sales", "Solutions / sales", "Marketing", "Marketing", "Revenue operations")))
 STATUSES = ("met", "not_met", "unknown", "conflict")
-ENGINE_VERSION = "2.0"
+ENGINE_VERSION = "2.1"
 
 
 def starter_profile():
@@ -55,6 +55,9 @@ def validate_profile(profile):
         clean["criteria"].append({"id": ident, "group": c["group"], "weight": c["weight"], "required": c["required"],
                                   "label": text(c.get("label"), "Criterion label", 100),
                                   "description": text(c.get("description"), "Criterion definition", 700)})
+        question = text(c.get("question", ""), "Follow-up question", 300, required=False)
+        if question:
+            clean["criteria"][-1]["question"] = question
     if {c["group"] for c in clean["criteria"]} != set(GROUPS):
         raise ValueError("Include at least one criterion in each group.")
     thresholds = profile.get("thresholds", {})
@@ -135,23 +138,30 @@ def score(profile, assessments):
     # Display rounding must never promote a lead across a policy threshold.
     fit, intent, ready = (exact[g] for g in GROUPS)
     limits = profile["thresholds"]
+    blocking_group = None
     if any(a["status"] == "conflict" for a in assessments):
         route, reason = "Review needed", "Conflicting evidence must be resolved before a handoff."
     elif required("fit", ("not_met",)) or fit["high"] < limits["fit"]:
-        route, reason = "Not a fit", "A required fit criterion is not met, or even the upper fit score is below your threshold."
+        route = "Not a fit"
+        reason = ("The buyer does not meet a required fit criterion." if required("fit", ("not_met",))
+                  else "Even the highest possible fit score falls below the threshold.")
     elif required("fit", ("unknown",)) or fit["low"] < limits["fit"]:
+        blocking_group = "fit"
         route, reason = "Review needed", "Available evidence does not yet establish the required customer fit."
     elif required("intent", ("not_met",)) or intent["high"] < limits["intent"]:
         route, reason = "Nurture", "Customer fit is established, but stated buying intent does not meet your qualification policy."
     elif required("intent", ("unknown",)) or intent["low"] < limits["intent"]:
-        route, reason = "Discovery", "Customer fit is established; buying intent needs a conversation."
+        blocking_group = "intent"
+        route, reason = "Discovery", "The buyer fits the target profile. Ask about their plans to evaluate the product."
     elif required("readiness", ("not_met", "unknown")) or ready["low"] < limits["readiness"]:
-        route, reason = "Discovery", "Fit and intent are established; implementation prerequisites need discovery."
+        blocking_group = "readiness"
+        route, reason = "Discovery", "The buyer fits the target profile and wants to evaluate. Implementation requirements are still open."
     else:
         route, reason = "Sales ready", "Evidence meets the configured fit, intent, and readiness requirements."
-    questions = ["Confirm {}: {}".format(c["label"].lower(), c["description"]) for c in profile["criteria"]
+    questions = [c.get("question") or "Verify whether this is true. " + c["description"]
+                 for c in profile["criteria"]
                  if by_id[c["id"]]["status"] in ("unknown", "conflict", "not_met")]
     return {"route": route, "owner": profile["owners"][route], "reason": reason, "dimensions": dimensions,
             "coverage": round(100 * sum(a["status"] in ("met", "not_met") for a in assessments) / len(assessments)),
             "questions": questions or ["Agree on the success criteria, purchasing process, and next step for an evaluation."],
-            "engine_version": ENGINE_VERSION}
+            "blocking_group": blocking_group, "engine_version": ENGINE_VERSION}

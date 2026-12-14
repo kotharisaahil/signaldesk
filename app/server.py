@@ -2,37 +2,42 @@
 import argparse
 import json
 import secrets
+import tempfile
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .engine import ROUTES, starter_profile, validate_profile, validate_assessments, score
-from .pipeline import Runtime, manual_run, inquiry_source
+from .engine import ROUTES, starter_profile, validate_profile
+from .decisions import preview, same_evidence_rules
+from .sample import load_examples
+from .pipeline import Runtime, manual_run
 from .research import research
-from .workspace import Workspace, parse_csv, export_csv, brief
+from .workspace import Workspace, parse_csv, export_csv, handoff_csv, brief
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / 'app' / 'static'
 
 
-def load_examples(store):
-    if store.setting('profile') or store.leads():
-        raise ValueError('Examples only load into an empty workspace. Existing inputs and settings are preserved.')
-    profile = store.save_profile(json.loads((ROOT / 'examples' / 'product-profile.json').read_text()))
-    added = store.import_rows(parse_csv((ROOT / 'examples' / 'leads.csv').read_text()))
-    for lead_id in added['added']:
-        lead = store.lead(lead_id)
-        sources = inquiry_source(lead)
-        assessments = []
-        for c in profile['criteria']:
-            missing_owner = 'Harbor' in lead['company'] and c['id'] == 'ready1'
-            assessments.append({'criterion_id':c['id'], 'status':'not_met' if missing_owner else 'met',
-                                'reason':'Prepared fictional example: the supplied inquiry states this explicitly.',
-                                'citations':[{'source_id':'inquiry','quote':lead['inquiry']}]})
-        validated, warnings = validate_assessments(profile,sources,assessments)
-        store.save_run(lead_id, {'profile':profile,'sources':sources,'assessments':validated,'warnings':warnings,
-                                'result':score(profile,validated),'usage':{},'method':'example','duration_seconds':0})
-    return added
+class LocalServer(ThreadingHTTPServer):
+    """The sample has a separate temporary database for this server session."""
+    sample = None
+
+    def workspace(self, sample):
+        if not sample:
+            return self.store
+        with self.sample_lock:
+            if self.sample is None:
+                self.directory = tempfile.TemporaryDirectory(prefix="signaldesk-")
+                workspace = Workspace(Path(self.directory.name) / "sample.db")
+                load_examples(workspace)
+                self.sample = workspace
+        return self.sample
+
+    def server_close(self):
+        super().server_close()
+        if self.sample:
+            self.directory.cleanup()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -71,16 +76,27 @@ class Handler(BaseHTTPRequestHandler):
         if not self.valid_host():
             return self.reply(403,{'error':'Use the local application address.'})
         path = urlsplit(self.path).path
-        store, runtime = self.server.store, self.server.runtime
+        sample = path.startswith('/sample/api/')
+        if sample:
+            path = path[len('/sample'):]
+        if path == '/sample':
+            path = '/'
+        store, runtime = self.server.workspace(sample), self.server.runtime
         try:
             if path == '/api/state':
                 return self.reply(200,{'profile':store.setting('profile'),'starter':starter_profile(),
-                                      'connection':runtime.connection(),'leads':store.leads(),'jobs':store.jobs(),
+                                      'sample': sample, 'connection':{} if sample else runtime.connection(),
+                                      'leads':store.leads(compact=True),'jobs':[] if sample else store.jobs(),
                                       'routes':ROUTES,'token':self.server.token})
             if path.startswith('/api/lead/'):
                 lead = store.details(path.rsplit('/',1)[-1])
                 lead['research'] = store.setting('research:'+lead['id'],{})
+                lead['can_rescore'] = bool(lead['stale'] and same_evidence_rules(
+                    lead['latest_run']['profile'], store.setting('profile')))
                 return self.reply(200,lead)
+            if path == '/api/handoff.csv':
+                return self.reply(200,handoff_csv(store.leads()),'text/csv; charset=utf-8',
+                                  'sample-handoffs.csv' if sample else 'signaldesk-approved.csv')
             if path == '/api/export.csv':
                 return self.reply(200,export_csv(store.leads()),'text/csv; charset=utf-8','signaldesk-results.csv')
             if path == '/api/export.json':
@@ -119,6 +135,17 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(body,dict):
                 raise ValueError('Request must be an object.')
             path=urlsplit(self.path).path
+            if path.startswith('/sample/api/'):
+                path = path[len('/sample'):]
+                if path in ('/api/jobs', '/api/connection') or path.startswith(('/api/research/', '/api/cancel/')):
+                    raise ValueError('External requests are disabled in the sample workspace.')
+                if path in ('/api/leads', '/api/import', '/api/import-preview'):
+                    raise ValueError('Exit the sample to import your own leads.')
+                store = self.server.workspace(True)
+            if path=='/api/impact':
+                return self.reply(200, preview(store.leads(), body))
+            if path.startswith('/api/rescore/'):
+                return self.reply(201, store.rescore(path.rsplit('/',1)[-1], body.get('profile_version')))
             if path=='/api/profile':
                 return self.reply(200,store.save_profile(body))
             if path=='/api/profile-preview':
@@ -130,9 +157,7 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/import':
                 return self.reply(201,store.import_rows(parse_csv(body.get('csv'))))
             if path=='/api/import-preview':
-                return self.reply(200,{'rows':parse_csv(body.get('csv'))})
-            if path=='/api/examples':
-                return self.reply(201,load_examples(store))
+                return self.reply(200,{'rows':store.import_preview(parse_csv(body.get('csv')))})
             if path=='/api/jobs':
                 return self.reply(202,runtime.start(body.get('lead_ids'),body.get('fetch_website',True),body.get('consent')))
             if path.startswith('/api/cancel/'):
@@ -159,7 +184,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def make_server(port, db_path):
-    server=ThreadingHTTPServer(('127.0.0.1',port),Handler)
+    server=LocalServer(('127.0.0.1',port),Handler)
+    server.sample_lock=threading.Lock()
     server.store=Workspace(db_path)
     server.runtime=Runtime(server.store)
     server.token=secrets.token_urlsafe(32)
